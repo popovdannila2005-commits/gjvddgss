@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Для Алины</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Алина, это тебе, ты лучшая. Сердце из слов i love you"></canvas>
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#000000'); tg.setBackgroundColor('#000000'); } catch (e) {} }
+
+const c = document.getElementById('c'), x = c.getContext('2d');
+const INTRO = 3.8;               // сколько секунд показывается надпись
+let W, H, S, dots = [], t0 = performance.now();
+
+function sprite(color, size) {
+  const s = document.createElement('canvas'), g = s.getContext('2d'), d = devicePixelRatio || 1;
+  s.width = size * 8 * d; s.height = size * 3 * d; g.scale(d, d);
+  g.font = `bold ${size}px monospace`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.shadowColor = color; g.shadowBlur = size; g.fillStyle = color;
+  g.fillText('i love you', size * 4, size * 1.5);
+  return { img: s, w: size * 8, h: size * 3 };
+}
+
+function build() {
+  const d = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight; c.width = W * d; c.height = H * d; x.setTransform(d, 0, 0, d, 0, 0);
+  S = Math.min(W / 35, H / 34);
+  const size = Math.max(5, S * .54);
+  const sprites = ['#ff7a3d', '#ff4d45', '#ff2452', '#f51d68', '#ff3d9e'].map(k => sprite(k, size));
+  dots = [];
+  [[1, 230], [.86, 150], [.7, 110], [.52, 80], [.34, 45], [.17, 20]].forEach(([k, n]) => {
+    for (let i = 0; i < n; i++) {
+      const a = 2 * Math.PI * (i + Math.random() * .5) / n;
+      const hx = 16 * Math.sin(a) ** 3;
+      const hy = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a));
+      const col = Math.max(0, Math.min(4, Math.floor((hy + 12) / 29 * 5)));
+      dots.push({ x: hx * k + Math.random() - .5, y: hy * k + Math.random() - .5,
+        fx: (Math.random() - .5) * 40, fy: (Math.random() - .5) * 40,
+        delay: Math.random() * 3, s: sprites[col] });
+    }
+  });
+}
+
+function frame(now) {
+  const t = (now - t0) / 1000;
+  x.globalCompositeOperation = 'source-over';
+  x.globalAlpha = 1; x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
+
+  if (t < INTRO) {
+    const a = Math.max(0, Math.min(1, t / 1, (INTRO - t) / .8));
+    const f = Math.min(38, W / 10);
+    x.globalAlpha = a; x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = `${f}px "Great Vibes", cursive`;
+    x.shadowColor = '#ff2d6f'; x.shadowBlur = 24;
+    x.fillText('Алина,', W / 2, H / 2 - f * .7);
+    x.fillText('это тебе, ты лучшая', W / 2, H / 2 + f * .7);
+    x.shadowBlur = 0;
+  } else {
+    const h = t - INTRO;
+    const beat = h > 4.5 ? Math.pow(Math.abs(Math.sin(h * 2.2)), 6) : 0;
+    const zoom = 1 + beat * .045, cy = H / 2 - 2.5 * S;
+    x.globalCompositeOperation = 'lighter';
+    for (const p of dots) {
+      let k = Math.max(0, Math.min(1, (h - p.delay) / 1.8));
+      if (!k) continue;
+      k = 1 - (1 - k) ** 3;
+      const px = W / 2 + (p.fx + (p.x - p.fx) * k) * S * zoom;
+      const py = cy + (p.fy + (p.y - p.fy) * k) * S * zoom;
+      x.globalAlpha = k * (.7 + beat * .3);
+      x.drawImage(p.s.img, px - p.s.w / 2, py - p.s.h / 2, p.s.w, p.s.h);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+addEventListener('resize', build);
+c.addEventListener('click', () => { t0 = performance.now(); });
+build();
+const go = () => { t0 = performance.now(); requestAnimationFrame(frame); };
+Promise.race([document.fonts.load('38px "Great Vibes"', 'Алина это тебе'), new Promise(r => setTimeout(r, 2500))]).then(go, go);
+</script>
+</body>
+</html>
